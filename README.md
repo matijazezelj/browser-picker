@@ -71,26 +71,45 @@ macOS-only parts are marked as such below.
 ## Requirements
 
 - macOS 14 Sonoma or later (Apple silicon or Intel)
-- The Xcode Command Line Tools, for `swiftc` (`xcode-select --install`), or
+- For source builds, the Xcode Command Line Tools, for `swiftc` (`xcode-select --install`), or
   a full Xcode
 
 ## Install
 
-There are two ways in. **A release** is the quickest: a prebuilt app, no
-Xcode tools needed. **Building from source** takes a minute more but lets you
-sign with your own stable identity, which keeps the macOS permissions across
-upgrades (see [Permissions](#permissions)).
+On Apple silicon, install with Homebrew or download the release ZIP.
+Building from source also supports Intel and lets you use a stable local
+signing identity to keep permissions across upgrades. Only source builds
+need Xcode or its Command Line Tools.
 
-Both end in the same place: `Browser Picker.app` in `~/Applications`, set as
-the default browser, with a config in `~/.config/browser-picker/config.toml`.
-The app has a small command-line side; this alias makes it shorter to reach
-and is used below:
+### Homebrew
+
+```sh
+brew tap matijazezelj/tap
+brew trust --cask matijazezelj/tap/browser-picker
+brew install --cask matijazezelj/tap/browser-picker
+```
+
+This installs `Browser Picker.app` in your Homebrew app directory (normally
+`/Applications`) and links the `browser-picker` command. Skip the trust step
+on older Homebrew versions without `brew trust`. Keep just one copy of the
+app to avoid duplicate default-browser entries.
+
+Version 0.4.1 is signed ad hoc. If macOS blocks first launch, see step 3
+below, using your Homebrew app directory in place of `~/Applications`.
+Then follow steps 4 and 5 to set up the default browser and config.
+
+After each stable release, GitHub Actions updates the cask. Run
+`brew upgrade --cask matijazezelj/tap/browser-picker` to upgrade or
+`brew uninstall --cask matijazezelj/tap/browser-picker` to remove it.
+Your config stays in `~/.config/browser-picker/config.toml`.
+
+### From a release
+
+For manual installs in `~/Applications`, use this alias for the commands below:
 
 ```sh
 alias browser-picker="$HOME/Applications/Browser Picker.app/Contents/MacOS/BrowserPicker"
 ```
-
-### From a release
 
 Each [release](https://github.com/matijazezelj/browser-picker/releases) lists
 what changed in it and has a zipped app for Apple silicon (built and tested by

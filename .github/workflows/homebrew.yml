@@ -1,0 +1,52 @@
+name: Update Homebrew cask
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: homebrew-tap
+
+jobs:
+  update:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the latest stable Mac release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > "$RUNNER_TEMP/latest.json"
+          cd "$RUNNER_TEMP"
+          tag=$(jq -er .tag_name latest.json)
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          zip="Browser-Picker-${tag#v}-arm64.zip"
+          digest=$(jq -er --arg zip "$zip" '.assets[] | select(.name == $zip) | .digest' latest.json)
+          gh release download "$tag" -R "$GITHUB_REPOSITORY" -p "$zip" -p "$zip.sha256"
+          sha=$(sha256sum "$zip" | cut -d' ' -f1)
+          [[ "$digest" == "sha256:$sha" ]]
+          grep -Fx "$sha  $zip" "$zip.sha256"
+          echo "VERSION=${tag#v}" >> "$GITHUB_ENV"
+          echo "SHA256=$sha" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: matijazezelj/homebrew-tap
+          ref: main
+          ssh-key: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+
+      - name: Update the cask
+        run: |
+          sed -i -E "s/^  version .*/  version \"$VERSION\"/; s/^  sha256 .*/  sha256 \"$SHA256\"/" Casks/browser-picker.rb
+          grep -Fx "  version \"$VERSION\"" Casks/browser-picker.rb
+          grep -Fx "  sha256 \"$SHA256\"" Casks/browser-picker.rb
+          if ! git diff --quiet -- Casks/browser-picker.rb; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "Update Browser Picker to $VERSION" -- Casks/browser-picker.rb
+          fi
+          git push origin HEAD:main
