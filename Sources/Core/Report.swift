@@ -22,7 +22,8 @@ enum Report {
         if config.rules.isEmpty { out.append("  (none)") }
         for r in config.rules {
             let found = targets.first(matchingAny: r.open)
-            let note = found.map { r.open.count > 1 ? "   (\($0.title))" : "" } ?? "   (no such target: picker)"
+            let note = found.map { r.open.count > 1 ? "   (\($0.title))" : "" }
+                ?? "   (no such target: \(UnresolvedRoute(r.open, targets: targets, config: config).description))"
             out.append("  \(r.matchDescription)  ->  \(r.openDescription)\(note)")
         }
         for w in config.patternWarnings + warnings { out.append("warning: \(w)") }
@@ -46,10 +47,10 @@ enum Report {
             out.append("opens:  \(t.title)")
         case .missing(let r):
             out.append("rule:   \(r.matchDescription) -> \(r.openDescription) (no such target)")
-            out.append("opens:  picker")
+            out.append("opens:  \(UnresolvedRoute(r.open, targets: targets, config: config).description)")
         case .picker:
             out.append("rule:   none")
-            out.append("opens:  picker")
+            out.append("opens:  \(UnresolvedRoute([], targets: targets, config: config).description)")
         }
         for w in config.patternWarnings + warnings { out.append("warning: \(w)") }
         return (out.joined(separator: "\n"), 0)

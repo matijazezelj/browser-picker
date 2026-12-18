@@ -6,6 +6,22 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-18
+
+### Fixed
+
+- A failed or unavailable private window no longer sends the link to an
+  ordinary window. Explicit alternatives in a list still work in order.
+- A regular profile named Private now has its own reference, such as
+  `Firefox:profile:Private`. Check `--list` for the exact spelling.
+- `remember_last = false` disables saving picks as well as preselection.
+- `--check` and `--list` report what happens with one or zero targets.
+- On macOS, timed-out launches are reported without opening the link twice.
+- Safari checks the new window and its blank tab before loading a link.
+  Multiple new windows or an unexpected profile stop the launch.
+- `--set-default` checks HTTP and HTTPS separately on macOS and requests
+  only the missing associations.
+
 ## [0.4.0] - 2026-11-04
 
 ### Breaking

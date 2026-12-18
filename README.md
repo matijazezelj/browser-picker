@@ -58,13 +58,13 @@ macOS-only parts are marked as such below.
   [Keys](#keys)).
 - **Option-click**: hold `⌥ Option` while opening a link to skip the rules
   and always get the menu.
-- **Fallback**: when anything goes wrong (a broken config, a browser that
+- **Fallback**: for ordinary failures (a broken config, a browser that
   will not start, a missing permission), the link opens in your `fallback`
   browser and a notification says why and where it went. A browser that
   failed is not tried again: when it is the `fallback` itself, the fallback
   browser is opened without a profile, then Safari; if nothing opens, the
-  notification says so. A broken picker costs you the choice, never the link
-  (cancelling the menu is the one way a link is dropped, on purpose).
+  notification says so. A failed private launch stops with a notification.
+  A launch that times out may still succeed, so the picker does not retry it.
 - `--list` and `--check URL` show, from a terminal, what the picker sees and
   what a given link would do.
 
@@ -477,7 +477,7 @@ open = ["Safari:Work", "Google Chrome:Work"]
 
 | Table | Key | Type | Default | Meaning |
 |---|---|---|---|---|
-| `[picker]` | `remember_last` | bool | `true` | Preselect the entry picked last time. |
+| `[picker]` | `remember_last` | bool | `true` | Save and preselect the last non-private pick. Set to `false` to stop reading and writing it. |
 | `[picker]` | `show_private` | bool | `true` | Add a `<Browser>: Private` entry for each browser with private windows. |
 | `[picker]` | `position` | `"cursor"` \| `"center"` | `"cursor"` | macOS: open the menu under the mouse, or centred on the screen the mouse is on. Ignored on Linux, where the menu program places itself (Wayland gives no global cursor position). |
 | `[picker]` | `fallback` | reference or list | `"Safari"` | Where links go when the picker cannot run (bad config, no browsers) or the chosen target fails to open. A list is tried in order. `""` or `[]`: no fallback target. |
@@ -631,9 +631,18 @@ On a Mac with Safari's Work profile that is Safari; on a Linux machine, Chrome
 or Brave, whichever is installed. A list may not be empty and may not hold an
 empty name. `--list` shows which entry each list resolves to here.
 
-A rule that names a target this machine does not have (a profile that does
-not exist, a browser that is not installed; with a list, none of them) shows
-the menu instead of failing, so one config can be shared between machines.
+If no reference matches, Browser Picker shows the menu, opens the sole
+available target directly, or tries the fallback when there are no targets.
+
+**Private windows** are an exception. If a rule or explicit request includes
+a private window and none of its references match, Browser Picker stops and
+notifies you. A failed private launch also stops, even when it was the
+fallback. Lists still honor explicit alternatives in order. For private-only
+routing, use a list like `["Safari:Private", "Firefox:Private"]`.
+
+`Private` is reserved for private windows. Use `Firefox:profile:Private` for
+a regular profile named Private. Names starting with `profile:` also get an
+extra `profile:` prefix. Copy the reference from `--list` to avoid ambiguity.
 
 On Linux, `browser-picker --target REF --open URL` takes a reference in the
 same syntax, or a list written as a TOML array, so a script can send a link
@@ -645,10 +654,8 @@ browser-picker --target '["Safari:Work", "Firefox"]' --open https://example.com/
 ```
 
 The rules and the menu are skipped, and the pick is not remembered. The link
-still has to be an http(s) address with a valid host. When the reference
-names nothing on this machine, a notification says "No such target" (with the
-link's host only) and the menu opens: the link never goes somewhere else
-without a word.
+still has to be an http(s) address with a valid host. Missing references follow
+the same rules as above, with a notification.
 
 ### Testing the config: `--list` and `--check`
 
@@ -744,9 +751,8 @@ have a window open, and to every other browser; only opening a *new* Safari
 profile or private window needs it. The first time a link needs it, Browser
 Picker adds itself to the Accessibility list (switched off), opens System
 Settings at **Privacy & Security › Accessibility**, and posts one
-notification. The link still opens, in the `fallback` browser. Later links
-that need the grant fall back quietly until you switch it on. You get the
-notice again only after the app's signature changes.
+notification. Regular profile requests then use the fallback quietly until
+you grant access. Private requests stop and notify you each time.
 
 Chromium, Firefox and plain browsers need no permissions.
 
@@ -863,8 +869,9 @@ To report a security problem, see [SECURITY.md](SECURITY.md).
 - **Safari menu names are matched in English** ("File", "New *Profile*
   Window", "New Private Window"). With Safari in another language the profile
   list falls back to window titles, and opening a new profile or private window
-  fails, falling back to `fallback`. Reusing an open profile window still
-  works.
+  can fail. Browser Picker requires a single new, frontmost window with one
+  blank tab and the expected profile or Private Browsing title. It stops
+  when it cannot verify the window. Reusing an open profile still works.
 - **Firefox-family support is untested** on real installs. Profile discovery
   from `profiles.ini` is covered by the code, but launching with `-P` while
   another profile is running has not been verified. Reports welcome.

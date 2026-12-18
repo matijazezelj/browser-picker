@@ -22,6 +22,8 @@
 #   may be given by its ID: the bundle ID on macOS ("com.brave.Browser:Work"),
 #   the desktop file ID on Linux ("brave-browser.desktop:Work"). A reference
 #   with no profile ("Firefox") means that browser's first entry.
+#   Use "Firefox:profile:Private" for a regular profile named Private.
+#   A failed private launch stops without opening a regular window.
 #   `open` and `fallback` also take a list, tried in order, the first that
 #   exists on this machine winning:
 #     open = ["Safari:Work", "Google Chrome:Work"]
@@ -36,7 +38,7 @@
 #   picker.
 
 [picker]
-# Preselect the entry picked last time, so Return takes it again.
+# Save and preselect the last non-private pick. False disables both.
 remember_last = true
 # Add a "<Browser>: Private" entry for each browser that has private windows.
 show_private = true

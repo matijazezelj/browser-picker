@@ -174,6 +174,47 @@ enum RouterTests {
             f.last = chromeWork.title; f.pick = { t, _ in t[0] }
             f.open("https://other.example/")
             check(f.preselected == [nil], "remember_last = false preselects nothing")
+            check(f.remembered.isEmpty, "remember_last = false stores nothing")
+        }
+        do {
+            let named = Target(browserName: "Firefox", bundleID: firefox.bundleID, appURL: firefoxApp,
+                               kind: .firefoxProfile(name: "Private"))
+            let incognito = Target(browserName: "Firefox", bundleID: firefox.bundleID, appURL: firefoxApp,
+                                   kind: .privateWindow)
+            check(named.title != incognito.title, "a literal Private profile is distinct")
+            check([named, incognito].first(matchingAny: ["org.mozilla.firefox : PRIVATE"]) == incognito,
+                  "Private always means private browsing")
+            check(!named.matches(reference: "Firefox:Private"), "a hidden private target stays unavailable")
+            check([incognito, named].first(matchingAny: [reference(of: named)]) == named, "literal profile round trip")
+        }
+        do {
+            let f = Fake(); f.targets = [safari, safariPrivate]
+            f.pick = { _, _ in safariPrivate }; f.quiet = { _ in true }
+            f.failing = [safariPrivate.title]
+            check(f.open() == .failed && f.launched == [safariPrivate.title], "private failure stops even without Accessibility")
+        }
+        do {
+            let f = Fake(); f.targets = [chromeWork, safariPrivate]
+            f.config = config("[picker]\nfallback = \"Safari:Private\"")
+            f.pick = { _, _ in chromeWork }; f.failing = [chromeWork.title, safariPrivate.title]
+            check(f.open() == .failed && f.launched.count == 2, "failed private fallback never opens plainly")
+        }
+        for available in [[safari], [], [chromeWork, safari]] {
+            let f = Fake(); f.targets = available
+            f.config = config("[[rule]]\nhosts = [\"*\"]\nopen = \"Safari:Private\"")
+            let link = "https://example.com/"
+            check(f.router.openLink(link, forcePicker: false) == .failed, "missing private rule stops")
+            check(f.router.openLink(link, forcePicker: false, target: ["Safari:private"]) == .failed, "missing private target stops")
+            check(f.launched.isEmpty && f.shown.isEmpty, "no ordinary browser for missing private target")
+            let report = Report.check(link, config: try! f.config(), targets: available)
+            check(report.output.contains("opens:  nothing"), "check reports missing private target")
+        }
+        do {
+            let link = "https://wiki.example.org/"
+            for c in [Config(), try! Config.parse(rules)] {
+                check(Report.check(link, config: c, targets: [safari]).output.contains("opens:  Safari"), "check single target")
+                check(Report.check(link, config: c, targets: []).output.contains("opens:  fallback"), "check no targets")
+            }
         }
         do {
             let f = Fake(); f.targets = [safariWork, safariPrivate]; f.pick = { t, _ in t[1] }
@@ -185,6 +226,20 @@ enum RouterTests {
             let f = Fake(); f.config = config("[[rule]]\nhosts = [\"*\"]\nopen = \"Firefox\"\n")
             f.pick = { t, _ in t[0] }
             check(f.open("https://trusted.example%40evil.example/") == .rejected, "invalid host rejected")
+        }
+
+        do {
+            let f = Fake(); f.targets = [safari]
+            var router = f.router
+            router.launch = { _, _ in throw UnconfirmedLaunch(description: "Timeout") }
+            let link = "https://example.com/"
+            check(router.openLink(link, forcePicker: false) == .failed && f.launched.isEmpty,
+                  "an unconfirmed launch never retries in another browser")
+            f.targets = [safariWork, chromeWork]
+            router.choose = { _, _, _, _ in throw Boom(what: "menu") }
+            f.config = config("[picker]\nfallback = \"Safari:Private\"")
+            check(router.openLink(link, forcePicker: false) == .failed && f.launched.isEmpty,
+                  "an unavailable private fallback stops when the menu fails")
         }
 
         // MARK: config and discovery failures

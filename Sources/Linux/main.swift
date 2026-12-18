@@ -35,16 +35,7 @@ let router = Router(
     lastPick: { State.lastPick() },
     rememberPick: { State.remember($0) },
     choose: { url, targets, preselect, config in
-        do {
-            return try Menu.choose(for: url, targets: targets, preselect: preselect, config: config)
-        } catch {
-            // No menu program (or it would not start): that is not the user
-            // cancelling, so the link still opens, in the fallback or else
-            // the first browser, and the notification says why.
-            let t = targets.first(matchingAny: config.fallback) ?? targets[0]
-            Notify.post("\(error)", subtitle: "Opened \(Router.label(url)) in \(t.title)")
-            return t
-        }
+        try Menu.choose(for: url, targets: targets, preselect: preselect, config: config)
     },
     launch: { try Launcher.open($0, in: $1) },
     launchPlain: { try Launcher.openPlain($0, app: $1) },

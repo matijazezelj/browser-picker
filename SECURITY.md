@@ -69,7 +69,8 @@ What it stores, in the `local.browser-picker` defaults domain
 (`~/Library/Preferences/local.browser-picker.plist`):
 
 - `lastTarget`: the title of the entry picked last, such as `Safari: Work`.
-  Private-window picks are never stored.
+  Private-window picks are never stored. With `remember_last = false`,
+  the previous pick is neither read nor updated.
 - `safariProfiles`: the Safari profile names it last read from the File
   menu.
 

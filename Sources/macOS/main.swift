@@ -165,15 +165,18 @@ func setDefaultBrowser() -> Int32 {
         FileHandle.standardError.write(Data("browser-picker: --set-default must run from inside Browser Picker.app\n".utf8))
         return 1
     }
-    let current = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://example.com")!)
-    if current?.standardizedFileURL == app {
+    let missing = ["http", "https"].filter { scheme in
+        let url = URL(string: "\(scheme)://example.com")!
+        return NSWorkspace.shared.urlForApplication(toOpen: url)?.standardizedFileURL != app
+    }
+    if missing.isEmpty {
         print("Browser Picker is already the default browser")
         return 0
     }
     // One call per scheme; asking for https after http shows a single dialog.
     let group = DispatchGroup()
     var failed = false
-    for scheme in ["http", "https"] {
+    for scheme in missing {
         group.enter()
         NSWorkspace.shared.setDefaultApplication(at: app, toOpenURLsWithScheme: scheme) { error in
             if let error {

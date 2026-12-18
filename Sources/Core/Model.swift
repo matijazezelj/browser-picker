@@ -59,8 +59,10 @@ struct Target: Equatable {
     /// The profile part of the target, if any ("Work", "Home").
     var profileName: String? {
         switch kind {
-        case .safariProfile(let n), .firefoxProfile(let n): return n
-        case .chromiumProfile(_, let n): return n
+        case .safariProfile(let n), .firefoxProfile(let n), .chromiumProfile(_, let n):
+            // Escape the prefix itself so the reference stays reversible.
+            let key = n.trimmingCharacters(in: .whitespaces).lowercased()
+            return key == "private" || key.hasPrefix("profile:") ? "profile:" + n : n
         case .privateWindow: return "Private"
         case .safariDefault, .plain: return nil
         }
@@ -70,6 +72,11 @@ struct Target: Equatable {
     /// "Safari: Work", "Google Chrome: Home", "Firefox", "Safari: Private".
     var title: String {
         profileName.map { "\(browserName): \($0)" } ?? browserName
+    }
+
+    static func isPrivateReference(_ reference: String) -> Bool {
+        let parts = reference.split(separator: ":", maxSplits: 1)
+        return parts.count == 2 && parts[1].trimmingCharacters(in: .whitespaces).lowercased() == "private"
     }
 
     /// Matches a config reference such as "Safari:Work",

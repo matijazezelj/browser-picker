@@ -54,7 +54,7 @@ enum Launcher {
             // keeps the two from disagreeing.
             switch Discovery.family(of: target.bundleID, appURL: target.appURL) {
             case .safari:
-                try openSafariWindow(menuItem: "New Private Window", url: url)
+                try openSafariWindow(profile: nil, url: url)
             case .chromium:
                 let edge = target.bundleID.lowercased().hasPrefix("com.microsoft.edgemac")
                 try launchNew(target.appURL, args: LaunchArguments.privateWindow(.chromium(edge: edge), url: url))
@@ -84,8 +84,9 @@ enum Launcher {
             failure.message = error?.localizedDescription
             done.signal()
         }
-        // A cold browser launch can take a while; past this, assume it worked.
-        _ = done.wait(timeout: .now() + 10)
+        guard done.wait(timeout: .now() + 10) == .success else {
+            throw UnconfirmedLaunch(description: "Launch timed out. The link may still open.")
+        }
         if let m = failure.message {
             throw LaunchError.launchFailed("Could not open the link in \(app.deletingPathExtension().lastPathComponent): \(m)")
         }
@@ -146,12 +147,17 @@ enum Launcher {
             return "none"
             """)
         if reused == "reused" { return }
-        try openSafariWindow(menuItem: "New \(profile) Window", url: url)
+        try openSafariWindow(profile: profile, url: url)
     }
 
     /// Click File > <menuItem>, wait for the window it opens, load the link
     /// there. Relies on the File menu's English item names.
-    static func openSafariWindow(menuItem: String, url: URL) throws {
+    static func openSafariWindow(profile: String?, url: URL) throws {
+        if profile?.lowercased() == "private" {
+            throw UnconfirmedLaunch(description: "Safari’s Private menu item is reserved for private windows.")
+        }
+        let menuItem = "New \(profile ?? "Private") Window"
+        let prefix = profile.map { $0 + titleSeparator } ?? "Private Browsing"
         // Ask up front: a System Events click without the grant fails with an
         // error that names neither the app nor the fix.
         try AccessibilityAccess.require()
@@ -183,20 +189,41 @@ enum Launcher {
             end if
             tell application "Safari" to set idsBefore to id of every window
             tell application "System Events" to tell process "Safari"
-                click menu item \(literal(menuItem)) of menu 1 of menu bar item "File" of menu bar 1
+                set choices to every menu item of menu 1 of menu bar item "File" of menu bar 1 whose name is \(literal(menuItem))
+                if (count choices) is not 1 then error "Safari menu item unavailable or ambiguous." number -2701
+                click item 1 of choices
             end tell
+            set candidate to missing value
             repeat 50 times
-                tell application "Safari"
-                    repeat with w in windows
-                        if idsBefore does not contain {id of w} then
-                            set URL of current tab of w to theURL
-                            return "opened"
-                        end if
-                    end repeat
-                end tell
                 delay 0.1
+                tell application "Safari"
+                    set fresh to {}
+                    repeat with wid in (id of every window)
+                        if idsBefore does not contain (contents of wid) then set end of fresh to contents of wid
+                    end repeat
+                    if (count fresh) > 1 then error "Multiple new Safari windows." number -2701
+                    if (count fresh) is 1 then
+                        set newID to item 1 of fresh
+                        if candidate is missing value then
+                            set candidate to newID
+                            delay 0.2
+                        else
+                            if candidate is not newID or (id of front window) is not newID then error "Safari window changed." number -2701
+                            set w to a reference to window id newID
+                            if (count tabs of w) is not 1 then error "Safari tabs changed." number -2701
+                            set tabURL to URL of tab 1 of w
+                            set blankTab to tabURL is missing value or tabURL is in {"", "about:blank", "favorites://", "favorites:///"}
+                            if blankTab and (name of w starts with \(literal(prefix))) then
+                                set URL of tab 1 of w to theURL
+                                return "opened"
+                            end if
+                        end if
+                    else if candidate is not missing value then
+                        error "Safari window closed." number -2701
+                    end if
+                end tell
             end repeat
-            error "Safari did not open a window for " & \(literal(menuItem)) & "."
+            error "Could not verify the new Safari window." number -2701
             """)
     }
 
@@ -212,6 +239,9 @@ enum Launcher {
         if let info {
             let message = info[NSAppleScript.errorMessage] as? String ?? "AppleScript failed"
             let number = info[NSAppleScript.errorNumber] as? Int ?? 0
+            if number == -2701 || number == -1712 {
+                throw UnconfirmedLaunch(description: "Safari: \(message)")
+            }
             // -1743: the user (or nobody yet) allowed Automation of Safari.
             if number == -1743 {
                 throw LaunchError.appleScript("Not allowed to control Safari. Allow Browser Picker in System Settings > Privacy & Security > Automation.")
@@ -236,8 +266,8 @@ private final class ErrorBox: @unchecked Sendable {
 
 /// Onboarding for the one grant macOS does not ask for by itself.
 ///
-/// Without Accessibility every Safari new-window link falls back, and the
-/// caller notifies about each failure. Once per code signature, this opens
+/// Private requests always stop without Accessibility. For regular profiles,
+/// once per code signature this opens
 /// System Settings at the Accessibility list and lets one notification
 /// through; later failures fall back quietly until the grant is given.
 ///

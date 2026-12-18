@@ -29,7 +29,7 @@ func reference(of target: Target) -> String {
 
 enum Route: Equatable {
     case rule(Rule, Target)
-    /// A rule matched but names a target this Mac does not have: ask.
+    /// A rule matched but names a target this machine does not have.
     case missing(Rule)
     case picker
 }
@@ -39,6 +39,37 @@ func route(url: URL, config: Config, targets: [Target]) -> Route {
     guard let rule = config.rule(forURL: url.absoluteString) else { return .picker }
     if let target = targets.first(matchingAny: rule.open) { return .rule(rule, target) }
     return .missing(rule)
+}
+
+/// A second attempt could duplicate a launch that is still in progress.
+struct UnconfirmedLaunch: Error, CustomStringConvertible {
+    let description: String
+}
+
+enum UnresolvedRoute {
+    case unavailablePrivate, fallback, single(Target), picker
+
+    init(_ references: [String], targets: [Target], config: Config) {
+        if references.contains(where: Target.isPrivateReference)
+            || (targets.isEmpty && config.fallback.contains(where: Target.isPrivateReference)) {
+            self = .unavailablePrivate
+        } else if targets.isEmpty {
+            self = .fallback
+        } else if targets.count == 1 {
+            self = .single(targets[0])
+        } else {
+            self = .picker
+        }
+    }
+
+    var description: String {
+        switch self {
+        case .unavailablePrivate: return "nothing (private window unavailable)"
+        case .fallback: return "fallback"
+        case .single(let t): return t.title
+        case .picker: return "picker"
+        }
+    }
 }
 
 struct Router {
@@ -61,7 +92,7 @@ struct Router {
     var lastPick: () -> String?
     var rememberPick: (String) -> Void
     /// The menu; nil when cancelled.
-    var choose: (URL, [Target], Target?, Config) -> Target?
+    var choose: (URL, [Target], Target?, Config) throws -> Target?
     var launch: (URL, Target) throws -> Void
     var launchPlain: (URL, URL) throws -> Void
     var notify: (_ message: String, _ subtitle: String?) -> Void
@@ -118,8 +149,7 @@ struct Router {
     /// `target` (from `--target REF`) names where the link goes, as a list
     /// of references like a rule's `open`: the first that exists is opened,
     /// skipping the rules and the menu. When none exists, a notification
-    /// says so and the menu is shown, so the link never goes somewhere
-    /// else silently.
+    /// says so. Missing private requests stop before any fallback.
     func openLink(_ text: String, forcePicker: Bool, target: [String]? = nil) -> Outcome {
         guard let url = webURL(text) else { return reject() }
         return open(url, forcePicker: forcePicker, target: target)
@@ -142,43 +172,50 @@ struct Router {
         do {
             config = try loadConfig()
         } catch {
+            if references?.contains(where: Target.isPrivateReference) == true {
+                return stopped(url, reason: "\(error)")
+            }
             return openFallback(url, config: Config(), reason: "\(error)")
         }
         let discovered = self.targets(config)
         if !discovered.warnings.isEmpty { notify(discovered.warnings.joined(separator: "\n"), nil) }
         let targets = discovered.targets.filter { !isOwn($0.bundleID) }
-        if targets.isEmpty {
-            return openFallback(url, config: config, targets: targets, reason: "No browsers found to choose from.")
+        let requested = references ?? (forcePicker ? [] : config.rule(forURL: url.absoluteString)?.open ?? [])
+        if let t = targets.first(matchingAny: requested) {
+            return launchChosen(url, t, config: config, targets: targets)
         }
-
-        var forcePicker = forcePicker
-        if let references {
-            if let t = targets.first(matchingAny: references) {
-                // Asked for by name: not a pick, so not remembered.
-                return launchChosen(url, t, config: config, targets: targets)
-            }
-            notify(Router.noSuchTargetMessage(references), "Choose a browser for \(Router.label(url))")
-            forcePicker = true
-        }
-
+        let decision = UnresolvedRoute(requested, targets: targets, config: config)
         let chosen: Target
-        if !forcePicker, case .rule(_, let target) = route(url: url, config: config, targets: targets) {
-            chosen = target
-        } else if targets.count == 1 {
-            // Nothing to choose between.
-            chosen = targets[0]
-        } else {
-            let last = lastPick()
-            let preselect = config.rememberLast ? targets.first { $0.title == last } : nil
-            // Escape or a click outside drops the link on purpose: cancelling
-            // the menu means "not now", not "open it somewhere".
-            guard let picked = choose(url, targets, preselect, config) else { return .cancelled }
-            // A private window is a one-off; preselecting it next time would
-            // make private the default, so it is not remembered.
-            if picked.kind != .privateWindow { rememberPick(picked.title) }
-            chosen = picked
+        switch decision {
+        case .unavailablePrivate:
+            return stopped(url, reason: "Private window unavailable.")
+        case .fallback:
+            return openFallback(url, config: config, targets: targets, reason: "No browsers found to choose from.")
+        case .single(let t):
+            if let references {
+                notify(Router.noSuchTargetMessage(references), "Only \(t.title) available for \(Router.label(url))")
+            }
+            chosen = t
+        case .picker:
+            if let references {
+                notify(Router.noSuchTargetMessage(references), "Choose a browser for \(Router.label(url))")
+            }
+            let last = config.rememberLast ? lastPick() : nil
+            let preselect = targets.first { $0.kind != .privateWindow && $0.title == last }
+            do {
+                guard let picked = try choose(url, targets, preselect, config) else { return .cancelled }
+                chosen = picked
+            } catch {
+                return openFallback(url, config: config, targets: targets, reason: "\(error)")
+            }
+            if config.rememberLast && chosen.kind != .privateWindow { rememberPick(chosen.title) }
         }
         return launchChosen(url, chosen, config: config, targets: targets)
+    }
+
+    private func stopped(_ url: URL, reason: String) -> Outcome {
+        notify("Could not open \(Router.label(url)) as requested.", Router.scrub(reason, url))
+        return .failed
     }
 
     private func launchChosen(_ url: URL, _ chosen: Target, config: Config, targets: [Target]) -> Outcome {
@@ -186,8 +223,12 @@ struct Router {
             try launch(url, chosen)
             return .opened(chosen)
         } catch {
+            let report = shouldReport(error)
+            if chosen.kind == .privateWindow || error is UnconfirmedLaunch {
+                return stopped(url, reason: "\(chosen.title): \(error)")
+            }
             return openFallback(url, config: config, targets: targets,
-                                reason: "\(chosen.title): \(error)", quiet: !shouldReport(error), failed: chosen)
+                                reason: "\(chosen.title): \(error)", quiet: !report, failed: chosen)
         }
     }
 
@@ -245,8 +286,13 @@ struct Router {
                     return done(.fallback(t), in: t.title)
                 } catch {
                     failure(t.title, error)
+                    if t.kind == .privateWindow || error is UnconfirmedLaunch {
+                        return stopped(url, reason: errors.joined(separator: "\n"))
+                    }
                     tried.append(t)
                 }
+            } else if config.fallback.contains(where: Target.isPrivateReference) {
+                return stopped(url, reason: "Private fallback unavailable.")
             }
         }
 
@@ -279,6 +325,7 @@ struct Router {
                 return done(.fallbackApp(app), in: name)
             } catch {
                 failure(name, error)
+                if error is UnconfirmedLaunch { return stopped(url, reason: errors.joined(separator: "\n")) }
             }
         }
 
