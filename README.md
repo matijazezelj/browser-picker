@@ -1022,6 +1022,9 @@ Firefox-family browsers, non-English Safari, and keyboard use in the menu.
 
 ## Maintainers: notarized releases
 
+Run the Release workflow manually on `main` to test Developer ID signing,
+notarization and stapling without publishing or updating Homebrew.
+
 [`release.yml`](.github/workflows/release.yml) signs with a Developer ID
 certificate and notarizes when the repository has all six of these Actions
 secrets (**Settings › Secrets and variables › Actions**). With none of them
@@ -1035,7 +1038,7 @@ quietly shipping an ad-hoc build.
 | `APPLE_TEAM_ID` | the ten-character Team ID; the job signs only with an identity of this team |
 | `APPLE_API_KEY_ID` | the App Store Connect API key's Key ID |
 | `APPLE_API_ISSUER_ID` | the Issuer ID shown above the API keys list |
-| `APPLE_API_KEY_P8` | the contents of the downloaded `AuthKey_<id>.p8` file |
+| `APPLE_API_KEY_P8` | the downloaded `AuthKey_<id>.p8` file, raw PEM or base64-encoded |
 
 Setting them up (needs a paid Apple Developer Program membership):
 
