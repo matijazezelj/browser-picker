@@ -94,9 +94,8 @@ This installs `Browser Picker.app` in your Homebrew app directory (normally
 on older Homebrew versions without `brew trust`. Keep just one copy of the
 app to avoid duplicate default-browser entries.
 
-Version 0.4.1 is signed ad hoc. If macOS blocks first launch, see step 3
-below, using your Homebrew app directory in place of `~/Applications`.
-Then follow steps 4 and 5 to set up the default browser and config.
+Version 0.4.2 is signed with Developer ID and notarized by Apple.
+Follow steps 4 and 5 below to set up the default browser and config.
 
 After each stable release, GitHub Actions updates the cask. Run
 `brew upgrade --cask matijazezelj/tap/browser-picker` to upgrade or
@@ -131,19 +130,8 @@ GitHub Actions) with its SHA-256. On Intel, build from source.
    ditto -x -k Browser-Picker-*-arm64.zip ~/Applications
    ```
 
-3. **Clear the quarantine flag** -- only for an ad-hoc release downloaded
-   with a browser. The release notes say how each release was signed. A
-   release that is **ad-hoc signed and not notarized** (the current ones: no
-   Apple developer identity is behind them) is refused by macOS when a
-   browser downloaded it, because browsers mark downloads as quarantined.
-   `gh release download` and `curl` do not, so this step does nothing then:
-
-   ```sh
-   xattr -dr com.apple.quarantine ~/Applications/"Browser Picker.app"
-   ```
-
-   If you would rather not clear that flag on a binary you did not build,
-   build from source instead. A notarized release needs no such step.
+3. **Open Browser Picker** from `~/Applications`. The app in the 0.4.2 ZIP
+   has Apple's notarization ticket attached. Leave macOS security checks enabled.
 
 4. **Make it the default browser, and start a config.**
 
@@ -170,10 +158,9 @@ pkill -f "Browser Picker.app/Contents/MacOS/BrowserPicker"
 rm -rf ~/Applications/"Browser Picker.app"
 ```
 
-An ad-hoc release is signed afresh each time, so after upgrading to one,
-switch Browser Picker back on under Accessibility (see
-[Rebuilding drops the grants](#rebuilding-drops-the-grants)). A notarized
-release keeps the same signature, and the grants carry over.
+When switching from an ad-hoc or locally signed build to Developer ID,
+macOS may ask you to grant Accessibility and Automation again. See
+[Rebuilding drops the grants](#rebuilding-drops-the-grants).
 
 ### From source
 

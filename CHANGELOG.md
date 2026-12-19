@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-19
+
+### Changed
+
+- The macOS app is now signed with Developer ID and notarized by Apple.
+  The ZIP includes the app with its notarization ticket attached.
+- Upgrading from an ad-hoc or locally signed build may require you to
+  grant Accessibility and Automation permissions again.
+- Homebrew users can run `brew upgrade --cask matijazezelj/tap/browser-picker`.
+
 ## [0.4.1] - 2026-12-18
 
 ### Fixed
