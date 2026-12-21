@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-21
+
 ### Fixed
 
 - When a profile fails, a browser-only fallback no longer selects another

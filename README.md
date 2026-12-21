@@ -95,7 +95,7 @@ This installs `Browser Picker.app` in your Homebrew app directory (normally
 on older Homebrew versions without `brew trust`. Keep just one copy of the
 app to avoid duplicate default-browser entries.
 
-Version 0.4.3 is signed with Developer ID and notarized by Apple.
+Version 0.4.4 is signed with Developer ID and notarized by Apple.
 Follow steps 4 and 5 below to set up the default browser and config.
 
 After each stable release, GitHub Actions updates the cask. Run
@@ -131,7 +131,7 @@ GitHub Actions) with its SHA-256. On Intel, build from source.
    ditto -x -k Browser-Picker-*-arm64.zip ~/Applications
    ```
 
-3. **Open Browser Picker** from `~/Applications`. The app in the 0.4.3 ZIP
+3. **Open Browser Picker** from `~/Applications`. The app in the 0.4.4 ZIP
    has Apple's notarization ticket attached. Leave macOS security checks enabled.
 
 4. **Make it the default browser, and start a config.**
