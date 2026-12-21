@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- When a profile fails, a browser-only fallback no longer selects another
+  profile of that browser. Explicit profile and private fallbacks still work.
+
 ## [0.4.3] - 2026-12-21
 
 ### Fixed

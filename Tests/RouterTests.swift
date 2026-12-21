@@ -322,6 +322,32 @@ enum RouterTests {
             check(f.notes.last?.subtitle?.contains("Safari failed") == true, "with the reason: \(f.notes)")
         }
 
+        let personal = Target(browserName: "Safari", bundleID: safariWork.bundleID, appURL: safariApp,
+                              kind: .safariProfile(name: "Personal"))
+        for (reference, expected) in [
+            ("Safari", Router.Outcome.fallbackApp(safariApp)),
+            ("com.apple.Safari", .fallbackApp(safariApp)),
+            ("Safari:Personal", .fallback(personal)),
+            ("Safari:Private", .fallback(safariPrivate)),
+        ] {
+            let f = Fake()
+            f.config = config("[picker]\nfallback = \"\(reference)\"")
+            f.targets = [safariWork, personal, safariPrivate]
+            f.pick = { t, _ in t[0] }
+            f.failing = [safariWork.title]
+            f.quiet = { _ in true }
+            check(f.open() == expected, "fallback \(reference) after Work failed: \(f.launched)")
+        }
+
+        do {
+            let f = Fake()
+            f.config = config("[picker]\n" + #"fallback = ["Safari", "Firefox", "Safari:Personal"]"#)
+            f.targets = [safariWork, personal, firefox]
+            f.pick = { t, _ in t[0] }
+            f.failing = [safariWork.title]
+            check(f.open() == .fallback(firefox), "skip implicit siblings and keep fallback order")
+        }
+
         // MARK: the fallback fails too
 
         do {

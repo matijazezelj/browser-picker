@@ -280,7 +280,12 @@ struct Router {
                 if !discovered.warnings.isEmpty { loud = true }
             }
             let targets = all.filter { !isOwn($0.bundleID) && !tried.contains($0) }
-            if let t = targets.first(matchingAny: config.fallback) {
+            // Removing a failed profile must not promote a sibling to the browser's
+            // first target. An explicitly named alternative is still intentional.
+            let references = config.fallback.filter { ref in
+                ref.split(separator: ":", maxSplits: 1).count == 2 || failed?.matches(reference: ref) != true
+            }
+            if let t = targets.first(matchingAny: references) {
                 do {
                     try launch(url, t)
                     return done(.fallback(t), in: t.title)

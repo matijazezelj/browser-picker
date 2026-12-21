@@ -60,10 +60,11 @@ macOS-only parts are marked as such below.
   and always get the menu.
 - **Fallback**: for ordinary failures (a broken config, a browser that
   will not start, a missing permission), the link opens in your `fallback`
-  browser and a notification says why and where it went. A browser that
-  failed is not tried again: when it is the `fallback` itself, the fallback
-  browser is opened without a profile, then Safari; if nothing opens, the
-  notification says so. A failed private launch stops with a notification.
+  browser. If a profile fails, naming just that browser in `fallback`
+  skips its other profiles. Explicit alternatives such as `Safari:Personal`
+  still work. If no target matches, the browser opens plainly and chooses
+  its own profile. A notification normally reports where the link went.
+  A failed private launch stops with a notification.
   A launch that times out may still succeed, so the picker does not retry it.
 - `--list` and `--check URL` show, from a terminal, what the picker sees and
   what a given link would do.
@@ -457,6 +458,12 @@ The config lives at `~/.config/browser-picker/config.toml`, or
 It is optional: with no file, every link shows the menu. It is read on every
 link, so no restart is needed.
 [`config.example.toml`](config.example.toml) is a commented starting point.
+
+On macOS, a value of `XDG_CONFIG_HOME` set only in your shell affects the
+CLI. An app launched by Finder or by clicking a link normally uses `~/.config`.
+To use the same custom directory for both, run
+`launchctl setenv XDG_CONFIG_HOME "$XDG_CONFIG_HOME"` with the absolute path
+set in your shell, then quit and reopen Browser Picker.
 
 ```toml
 [picker]
