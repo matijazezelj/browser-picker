@@ -86,7 +86,7 @@ struct Router {
     var browsers: () -> [Browser]
     /// The browser to open plainly when everything else failed: Safari on
     /// macOS. nil when there is none (Linux has no browser it can count on).
-    var lastResortApp: () -> URL?
+    var lastResortApp: ([Browser], Config) -> URL?
     /// This app's bundle ID; nothing with it is ever launched.
     var ownBundleID: String?
     var lastPick: () -> String?
@@ -315,7 +315,7 @@ struct Router {
                 .filter { $0.name.lowercased() == browser || $0.bundleID.lowercased() == browser }
                 .map(\.appURL)
         }
-        if let last = lastResortApp() { apps.append(last) }
+        if let last = lastResortApp(installed, config) { apps.append(last) }
         var seen: [URL] = failedApps
         for app in apps {
             let key = app.standardizedFileURL

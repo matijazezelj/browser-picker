@@ -10,6 +10,10 @@
 import Foundation
 
 enum Profiles {
+    static func report(_ warning: String?, for browser: String, to warnings: inout [String]) {
+        if let warning { warnings.append("\(browser) is shown without its profiles: \(warning)") }
+    }
+
     // MARK: Chromium
 
     /// Profiles from "Local State" in a Chromium user-data dir:

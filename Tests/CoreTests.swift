@@ -26,6 +26,7 @@ enum CoreTests {
     }
 
     static func run() {
+        browserSelection()
         referenceLists()
         pickerCommand()
         linuxStyleTargets()
@@ -33,6 +34,19 @@ enum CoreTests {
         profiles()
         report()
         targetOption()
+    }
+
+    static func browserSelection() {
+        let browsers = [(name: "Beta", id: "b"), (name: "Alpha", id: "a"), (name: "Gamma", id: "g")]
+        var c = Config()
+        func selected() -> [String] {
+            c.select(browsers, name: \.name, id: \.id) { $0.name < $1.name }.map(\.id)
+        }
+        check(selected() == ["a", "b", "g"], "default browser order")
+        c.include = [" G ", "missing", "beta", "b", "alpha"]
+        check(selected() == ["g", "b", "a"], "include order without duplicate IDs")
+        c.exclude = ["gamma", " A "]
+        check(selected() == ["b"], "exclusions override includes by name or ID")
     }
 
     // MARK: open / fallback as lists

@@ -335,8 +335,8 @@ The program's **exit status** decides what happens next:
 A command that cannot be started at all counts as `127`. So a wrapper can
 hand over to the usual menu whenever its own one is not running, by exiting
 with 127. If no menu program can be started, the link opens in the
-`fallback` target (else the first browser) and a notification says why; a
-broken menu costs the choice, never the link.
+`fallback` target (else the first installed browser outside `exclude`).
+A notification reports the failure if no browser can open the link.
 
 ### Opening in a given target: `--target`
 

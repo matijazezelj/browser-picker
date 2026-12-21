@@ -120,13 +120,6 @@ enum HostName {
         return toASCII(p, keepGlobLabels: true) ?? p
     }
 
-    /// True when the (canonical) host matches the pattern, an fnmatch(3)
-    /// glob as in a sh `case`. Both are put into canonical form first.
-    static func matches(_ host: String, pattern: String) -> Bool {
-        guard let h = canonical(host) else { return false }
-        return fnmatch(HostName.pattern(pattern), h, 0) == 0
-    }
-
     // MARK: helpers
 
     /// Lowercase, NFC, and the ideographic full stops IDNA treats as dots.

@@ -54,7 +54,7 @@ enum RouterTests {
                 loadConfig: { try self.config() },
                 targets: { _ in (self.targets, self.warnings) },
                 browsers: { self.browsers },
-                lastResortApp: { self.safari },
+                lastResortApp: { _, _ in self.safari },
                 ownBundleID: Paths.bundleID,
                 lastPick: { self.last },
                 rememberPick: { self.remembered.append($0) },

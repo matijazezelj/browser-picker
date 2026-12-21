@@ -196,29 +196,3 @@ enum Paths {
         return UserDefaults(suiteName: defaultsSuite) ?? .standard
     }
 }
-
-// Signatures each part provides (implemented in its own file):
-//
-//   extension Config {
-//       static func load(from url: URL = Paths.config) throws -> Config
-//       static func parse(_ text: String) throws -> Config
-//       func rule(forHost host: String) -> Rule?      // first match, globs via fnmatch
-//       func rule(forURL url: String) -> Rule?        // host globs or url regexes
-//   }
-//   enum Discovery {                       // per front end
-//       static func browsers() -> [(name: String, bundleID: String, appURL: URL)]
-//       static func targets(config: Config) -> [Target]  // include/exclude/order/private applied
-//   }
-//   enum Launcher {                        // per front end
-//       static func open(_ url: URL, in target: Target) throws
-//   }
-//   enum Picker {                          // per front end
-//       /// Shows the menu at the cursor; returns nil when cancelled.
-//       static func choose(for url: URL, targets: [Target], preselect: Target?) -> Target?
-//   }
-//   func hostOf(_ url: URL) -> String?  // canonical host of an http(s) link, else nil (Host.swift)
-//   enum Profiles {                       // Core/Profiles.swift
-//       static func chromium(userDataDir: URL) -> [(directory: String, name: String)]
-//       static func firefox(root: URL) -> [String]
-//       static func parseINI(_ text: String) -> [(section: String, values: [String: String])]
-//   }

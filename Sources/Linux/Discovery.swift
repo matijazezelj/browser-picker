@@ -352,35 +352,29 @@ enum Discovery {
 
     // MARK: Targets
 
+    private static func precedes(_ name: String, _ id: String, _ other: String, _ otherID: String) -> Bool {
+        let order = name.compare(other, options: [.caseInsensitive, .numeric])
+        return order == .orderedSame ? id < otherID : order == .orderedAscending
+    }
+
+    static func lastResortApp(_ installed: [Router.Browser], config: Config) -> URL? {
+        // An include list from another machine may match nothing here.
+        Config(exclude: config.exclude).select(installed, name: \.name, id: \.bundleID) { a, b in
+            precedes(a.name, a.bundleID, b.name, b.bundleID)
+        }.first?.appURL
+    }
+
     /// Every browser expanded into its profiles (and a private window), in
     /// the order the menu shows them: alphabetical by name, or the
     /// [browsers] include order; exclude applied. With a warning for each
     /// browser whose profiles could not be read.
     static func targets(config: Config, browsers found: [LinuxBrowser],
                         env: LinuxEnvironment = .current) -> (targets: [Target], warnings: [String]) {
-        var list = found
-        let key = { (s: String) in s.trimmingCharacters(in: .whitespaces).lowercased() }
-        func named(_ ref: String, _ b: LinuxBrowser) -> Bool {
-            key(ref) == b.name.lowercased() || key(ref) == b.id.lowercased()
+        let list = config.select(found, name: \.name, id: \.id) { a, b in
+            precedes(a.name, a.id, b.name, b.id)
         }
-        if config.include.isEmpty {
-            list.sort { a, b in
-                let o = a.name.compare(b.name, options: [.caseInsensitive, .numeric])
-                return o == .orderedSame ? a.id < b.id : o == .orderedAscending
-            }
-        } else {
-            var ordered: [LinuxBrowser] = []
-            for ref in config.include {
-                for b in list where named(ref, b) && !ordered.contains(where: { $0.id == b.id }) { ordered.append(b) }
-            }
-            list = ordered
-        }
-        list.removeAll { b in config.exclude.contains { named($0, b) } }
 
         var warnings: [String] = []
-        func warn(_ browser: String, _ warning: String?) {
-            if let warning { warnings.append("\(browser) is shown without its profiles: \(warning)") }
-        }
         let targets = list.flatMap { b -> [Target] in
             func target(_ kind: TargetKind) -> Target {
                 Target(browserName: b.name, bundleID: b.id, appURL: b.appURL, kind: kind)
@@ -391,14 +385,14 @@ enum Discovery {
             case .chromium(let dirs, _):
                 let dir = dirs.first { FileManager.default.fileExists(atPath: $0 + "/Local State") }
                 let read = dir.map { Profiles.chromium(userDataDir: URL(fileURLWithPath: $0)) }
-                warn(b.name, read?.warning)
+                Profiles.report(read?.warning, for: b.name, to: &warnings)
                 let profiles = read?.profiles ?? []
                 kinds = profiles.isEmpty ? [.plain] : profiles.map { .chromiumProfile(directory: $0.directory, name: $0.name) }
                 hasPrivate = true
             case .firefox(let roots):
                 let root = roots.first { FileManager.default.fileExists(atPath: $0 + "/profiles.ini") }
                 let read = root.map { Profiles.firefox(root: URL(fileURLWithPath: $0)) }
-                warn(b.name, read?.warning)
+                Profiles.report(read?.warning, for: b.name, to: &warnings)
                 let names = read?.profiles ?? []
                 kinds = names.isEmpty ? [.plain] : names.map { .firefoxProfile(name: $0) }
                 hasPrivate = true

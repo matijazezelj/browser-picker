@@ -140,15 +140,15 @@ enum ConfigTests {
         hosts = ["*"]
         open = "Anything"
         """)
-        check(globs.rule(forHost: "wiki.example.net")?.openDescription == "Safari:Work", "*x* in the middle")
-        check(globs.rule(forHost: "example")?.openDescription == "Safari:Work", "*x* matches x alone")
-        check(globs.rule(forHost: "WIKI.Example.NET")?.openDescription == "Safari:Work", "host is lowercased")
-        check(globs.rule(forHost: "acme.slack.com")?.openDescription == "Sub", "*.slack.com matches a subdomain")
-        check(globs.rule(forHost: "a.b.slack.com")?.openDescription == "Sub", "* crosses dots")
-        check(globs.rule(forHost: "slack.com")?.openDescription == "Apex", "*.slack.com does not match slack.com")
-        check(globs.rule(forHost: "notslack.com")?.openDescription == "Anything", "nor notslack.com")
-        check(globs.rule(forHost: "github.com")?.openDescription == "Anything", "first match wins, * last")
-        check(Config().rule(forHost: "example.org") == nil, "no rules, no match")
+        check(globs.rule(forURL: "https://wiki.example.net/")?.openDescription == "Safari:Work", "*x* in the middle")
+        check(globs.rule(forURL: "https://example/")?.openDescription == "Safari:Work", "*x* matches x alone")
+        check(globs.rule(forURL: "https://WIKI.Example.NET/")?.openDescription == "Safari:Work", "host is lowercased")
+        check(globs.rule(forURL: "https://acme.slack.com/")?.openDescription == "Sub", "*.slack.com matches a subdomain")
+        check(globs.rule(forURL: "https://a.b.slack.com/")?.openDescription == "Sub", "* crosses dots")
+        check(globs.rule(forURL: "https://slack.com/")?.openDescription == "Apex", "*.slack.com does not match slack.com")
+        check(globs.rule(forURL: "https://notslack.com/")?.openDescription == "Anything", "nor notslack.com")
+        check(globs.rule(forURL: "https://github.com/")?.openDescription == "Anything", "first match wins, * last")
+        check(Config().rule(forURL: "https://example.org/") == nil, "no rules, no match")
 
         // MARK: URL regexes
 
@@ -224,7 +224,7 @@ enum ConfigTests {
                     ("github.com", nil),
                 ]
                 for (host, open) in want {
-                    check(c.rule(forHost: host)?.openDescription == open, "example config: \(host) -> \(open ?? "picker")")
+                    check(c.rule(forURL: "https://\(host)/")?.openDescription == open, "example config: \(host) -> \(open ?? "picker")")
                 }
             } catch {
                 check(false, "example config: \(error)")

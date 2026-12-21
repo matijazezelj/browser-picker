@@ -55,38 +55,14 @@ enum Discovery {
     /// the order the picker shows them, and a warning for each browser whose
     /// profiles could not be read.
     static func targets(config: Config) -> (targets: [Target], warnings: [String]) {
-        var list = browsers()
-        let key = { (s: String) in s.trimmingCharacters(in: .whitespaces).lowercased() }
-        func named(_ ref: String, _ b: (name: String, bundleID: String, appURL: URL)) -> Bool {
-            key(ref) == b.name.lowercased() || key(ref) == b.bundleID.lowercased()
-        }
-
-        if config.include.isEmpty {
-            // Safari first, the rest alphabetically: a stable order, so the
-            // same browser is always in the same place under the cursor.
-            list.sort { a, b in
-                if (a.bundleID == safariBundleID) != (b.bundleID == safariBundleID) {
-                    return a.bundleID == safariBundleID
-                }
-                return a.name.localizedStandardCompare(b.name) == .orderedAscending
+        let list = config.select(browsers(), name: \.name, id: \.bundleID) { a, b in
+            if (a.bundleID == safariBundleID) != (b.bundleID == safariBundleID) {
+                return a.bundleID == safariBundleID
             }
-        } else {
-            // Only the browsers named, in the order named. A name that matches
-            // nothing installed is skipped: the config is shared between Macs.
-            var ordered: [(name: String, bundleID: String, appURL: URL)] = []
-            for ref in config.include {
-                for b in list where named(ref, b) && !ordered.contains(where: { $0.bundleID == b.bundleID }) {
-                    ordered.append(b)
-                }
-            }
-            list = ordered
+            return a.name.localizedStandardCompare(b.name) == .orderedAscending
         }
-        list.removeAll { b in config.exclude.contains { named($0, b) } }
 
         var warnings: [String] = []
-        func warn(_ browser: String, _ warning: String?) {
-            if let warning { warnings.append("\(browser) is shown without its profiles: \(warning)") }
-        }
         let targets = list.flatMap { b -> [Target] in
             let family = family(of: b.bundleID, appURL: b.appURL)
             func target(_ kind: TargetKind) -> Target {
@@ -97,19 +73,17 @@ enum Discovery {
             case .safari:
                 let names = safariProfiles()
                 kinds = names.isEmpty ? [.safariDefault] : names.map { .safariProfile(name: $0) }
-            case .chromium(let dir, _):
-                let (profiles, warning) = chromiumProfiles(userDataDir: dir)
-                warn(b.name, warning)
+            case .chromium(let dir):
+                let (profiles, warning) = Profiles.chromium(userDataDir: dir)
+                Profiles.report(warning, for: b.name, to: &warnings)
                 kinds = profiles.isEmpty ? [.plain]
                     : profiles.map { .chromiumProfile(directory: $0.directory, name: $0.name) }
             case .firefox(let dir):
-                let (names, warning) = firefoxProfiles(root: dir)
-                warn(b.name, warning)
+                let (names, warning) = Profiles.firefox(root: dir)
+                Profiles.report(warning, for: b.name, to: &warnings)
                 kinds = names.isEmpty ? [.plain] : names.map { .firefoxProfile(name: $0) }
-            case .plain(let hasPrivate):
+            case .plain:
                 kinds = [.plain]
-                if config.showPrivate && hasPrivate { kinds.append(.privateWindow) }
-                return kinds.map(target)
             }
             if config.showPrivate && family.hasPrivateWindow { kinds.append(.privateWindow) }
             return kinds.map(target)
@@ -121,20 +95,13 @@ enum Discovery {
 
     enum Family: Equatable {
         case safari
-        /// `userDataDir` holds "Local State"; `hasPrivate` says whether the
-        /// browser takes --incognito.
-        case chromium(userDataDir: URL, hasPrivate: Bool)
+        case chromium(userDataDir: URL)
         /// `root` holds profiles.ini.
         case firefox(root: URL)
         /// No profiles we can address from outside.
-        case plain(hasPrivate: Bool)
+        case plain
 
-        var hasPrivateWindow: Bool {
-            switch self {
-            case .safari, .firefox: return true
-            case .chromium(_, let p), .plain(let p): return p
-            }
-        }
+        var hasPrivateWindow: Bool { self != .plain }
     }
 
     private static var appSupport: URL {
@@ -186,10 +153,9 @@ enum Discovery {
 
     static func family(of bundleID: String, appURL: URL) -> Family {
         if bundleID == safariBundleID { return .safari }
-        if plainBrowsers.contains(bundleID) { return .plain(hasPrivate: false) }
+        if plainBrowsers.contains(bundleID) { return .plain }
         if let dir = chromiumDirs[bundleID] {
-            return .chromium(userDataDir: appSupport.appendingPathComponent(dir, isDirectory: true),
-                             hasPrivate: true)
+            return .chromium(userDataDir: appSupport.appendingPathComponent(dir, isDirectory: true))
         }
         if let dir = firefoxDirs[bundleID] {
             return .firefox(root: appSupport.appendingPathComponent(dir, isDirectory: true))
@@ -200,8 +166,7 @@ enum Discovery {
         // Chromium reads its user-data dir name from this key
         // (docs/user_data_dir.md); every Chromium build carries it.
         if let dir = info["CrProductDirName"] as? String, !dir.isEmpty {
-            return .chromium(userDataDir: appSupport.appendingPathComponent(dir, isDirectory: true),
-                             hasPrivate: true)
+            return .chromium(userDataDir: appSupport.appendingPathComponent(dir, isDirectory: true))
         }
         // Gecko apps ship application.ini; the profile root is named after
         // the app (Floorp -> "Floorp"). Use it only if profiles.ini is there.
@@ -217,25 +182,12 @@ enum Discovery {
                 }
             }
         }
-        return .plain(hasPrivate: false)
+        return .plain
     }
-
-    // MARK: Profiles
-    //
-    // The readers themselves are platform-neutral, in Core/Profiles.swift.
-
-    static func chromiumProfiles(userDataDir: URL) -> (profiles: [(directory: String, name: String)], warning: String?) {
-        Profiles.chromium(userDataDir: userDataDir)
-    }
-
-    static func firefoxProfiles(root: URL) -> (profiles: [String], warning: String?) { Profiles.firefox(root: root) }
 
     // MARK: Safari profiles
 
     private static let profilesKey = "safariProfiles"
-    /// Safari titles windows "<Profile> — <page>" once more than one profile
-    /// exists.
-    static let titleSeparator = " — "
 
     /// Profile names, from three places, since none of them alone is enough:
     ///   Safari's File menu ("New Work Window") lists every profile, but
@@ -315,7 +267,7 @@ enum Discovery {
         }
         var names: [String] = []
         for t in titles {
-            guard let r = t.range(of: titleSeparator) else { continue }
+            guard let r = t.range(of: Launcher.titleSeparator) else { continue }
             let p = String(t[..<r.lowerBound])
             if !p.isEmpty && !names.contains(p) { names.append(p) }
         }

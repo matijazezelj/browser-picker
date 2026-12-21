@@ -30,7 +30,7 @@ let router = Router(
     browsers: { loadBrowsers().map { (name: $0.name, bundleID: $0.id, appURL: $0.appURL) } },
     // Nothing like Safari is always there; the first browser found is the
     // last resort, so a link still opens somewhere when the fallback cannot.
-    lastResortApp: { linuxTargets(Config()).targets.first?.appURL },
+    lastResortApp: Discovery.lastResortApp,
     ownBundleID: DesktopFile.id,
     lastPick: { State.lastPick() },
     rememberPick: { State.remember($0) },

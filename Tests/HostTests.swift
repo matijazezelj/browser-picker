@@ -1,5 +1,5 @@
 // Browser Picker -- host extraction and matching tests (Sources/Host.swift,
-// Config.rule(forHost:)). The host is the security boundary of the rules, so
+// Config.rule(forURL:)). The host is the security boundary of the rules, so
 // every way a URL can disguise its host is pinned down here.
 
 import Foundation
@@ -164,7 +164,7 @@ enum HostTests {
         expectRule("https://xn--bcher-kva.example/", "IDN-Unicode")
         expectRule("https://münchen.example/", "IDN-Puny")
         expectRule("https://XN--MNCHEN-3YA.example/", "IDN-Puny")
-        check(c.rule(forHost: "Bücher.Example.")?.openDescription == "IDN-Unicode", "rule(forHost:) canonicalises a raw host")
+        check(c.rule(forURL: "https://Bücher.Example./")?.openDescription == "IDN-Unicode", "rule(forURL:) canonicalises the host")
 
         // Case, trailing dots and ports, on both sides.
         expectRule("https://EXAMPLE.com./", "Example")
@@ -179,8 +179,8 @@ enum HostTests {
         expectRule("https://example.net/", "Footgun")
         expectRule("https://badexample.net/", "Footgun")    // the documented footgun
         let star = (try? Config.parse("[[rule]]\nhosts = [\"*.example.com\"]\nopen = \"S\"\n")) ?? Config()
-        check(star.rule(forHost: "example.com") == nil, "*.example.com does not match example.com")
-        check(star.rule(forHost: ".example.com") == nil, "nor an empty label")
+        check(star.rule(forURL: "https://example.com/") == nil, "*.example.com does not match example.com")
+        check(star.rule(forURL: "https://.example.com/") == nil, "nor an empty label")
 
         // "?" is one character, also in a punycode label.
         expectRule("https://abc.example/", "One")
@@ -204,7 +204,7 @@ enum HostTests {
             check((URL(string: s).map { route(url: $0, config: all, targets: []) } ?? .picker) == .picker,
                   "\(s) matches no rule")
         }
-        check(all.rule(forHost: "") == nil, "empty host matches no rule")
+        check(all.rule(forURL: "https:///") == nil, "empty host matches no rule")
 
         // MARK: --check warnings
 

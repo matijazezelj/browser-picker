@@ -79,7 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             loadConfig: { try Config.load() },
             targets: { Discovery.targets(config: $0) },
             browsers: { Discovery.browsers() },
-            lastResortApp: { NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Safari") },
+            lastResortApp: { _, _ in NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Safari") },
             ownBundleID: Bundle.main.bundleIdentifier ?? Paths.bundleID,
             lastPick: { [defaults, lastKey] in defaults.string(forKey: lastKey) },
             rememberPick: { [defaults, lastKey] in defaults.set($0, forKey: lastKey) },

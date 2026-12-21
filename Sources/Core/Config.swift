@@ -175,19 +175,21 @@ extension Config {
         }
     }
 
-    /// First rule with a glob matching the host. Globs are fnmatch(3)
-    /// patterns, as in a sh `case`, so "*.slack.com" does not match
-    /// "slack.com" itself. Host and patterns are both put into the canonical
-    /// form of HostName (Host.swift) first: lowercase, punycode, no trailing dot, so
-    /// "Bücher.Example." and "xn--bcher-kva.example" are the same host.
-    func rule(forHost host: String) -> Rule? {
-        guard let bare = HostName.canonical(host) else { return nil }
-        return rules.first { rule in
-            rule.hosts.contains { fnmatch(HostName.pattern($0), bare, 0) == 0 }
+    func select<B>(_ browsers: [B], name: KeyPath<B, String>, id: KeyPath<B, String>,
+                   sortedBy order: (B, B) -> Bool) -> [B] {
+        func named(_ ref: String, _ browser: B) -> Bool {
+            let key = ref.trimmingCharacters(in: .whitespaces).lowercased()
+            return key == browser[keyPath: name].lowercased() || key == browser[keyPath: id].lowercased()
+        }
+        let visible = browsers.filter { b in !exclude.contains { named($0, b) } }
+        if include.isEmpty { return visible.sorted(by: order) }
+        var seen = Set<String>()
+        return include.flatMap { ref in
+            visible.filter { named(ref, $0) && seen.insert($0[keyPath: id]).inserted }
         }
     }
 
-    /// First rule whose host globs match the link's host (as rule(forHost:))
+    /// First rule whose host globs match the link's canonical host
     /// or whose url regexes are found anywhere in the link as given. A link
     /// with no http(s) host matches nothing, url regexes included.
     func rule(forURL url: String) -> Rule? {

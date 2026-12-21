@@ -310,6 +310,12 @@ enum LinuxTests {
         c.exclude = ["brave-browser.desktop"]
         check(!Discovery.targets(config: c, browsers: found, env: env).targets.contains { $0.browserName == "Brave" }, "exclude by desktop ID")
 
+        let installed = found.map { (name: $0.name, bundleID: $0.id, appURL: $0.appURL) }
+        c.include = ["missing.desktop"]
+        check(Discovery.lastResortApp(installed, config: c)?.lastPathComponent == "firefox.desktop",
+              "last resort skips exclusions even when no included browser exists")
+        check(Discovery.lastResortApp([], config: c) == nil, "no last resort without browsers")
+
         let targets = Discovery.targets(config: Config(), browsers: found, env: env).targets
         check(targets.first { $0.matches(reference: "brave-browser.desktop:Work") } != nil, "desktop ID as a reference")
         let url = URL(string: "https://example.com/x?y=1")!

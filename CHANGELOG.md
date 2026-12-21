@@ -10,6 +10,8 @@ All notable changes to this project are documented here. The format follows
 
 - When a profile fails, a browser-only fallback no longer selects another
   profile of that browser. Explicit profile and private fallbacks still work.
+- On Linux the last-resort browser now respects `exclude` and reuses the
+  installed browser list without reading profiles again.
 
 ## [0.4.3] - 2026-12-21
 
