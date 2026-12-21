@@ -98,6 +98,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 // MARK: CLI
 
+// Homebrew links the executable into bin, which macOS can treat as the main bundle.
+var cliBundle: Bundle {
+    guard let executable = Bundle.main.executableURL?.resolvingSymlinksInPath() else { return .main }
+    let app = executable.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    guard app.pathExtension == "app", let bundle = Bundle(url: app),
+          bundle.executableURL?.resolvingSymlinksInPath() == executable else { return .main }
+    return bundle
+}
+
 func cli(_ args: [String]) -> Int32 {
     func loadConfig() -> Config? {
         do { return try Config.load() } catch {
@@ -107,7 +116,7 @@ func cli(_ args: [String]) -> Int32 {
     }
     switch args.first {
     case "--version":
-        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
+        let v = cliBundle.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
         print("browser-picker \(v)")
         return 0
 
@@ -160,7 +169,7 @@ let usage = """
 /// cannot happen silently. A release user has no source tree and maybe no
 /// Swift toolchain, so this lives in the app rather than in a script.
 func setDefaultBrowser() -> Int32 {
-    let app = Bundle.main.bundleURL.standardizedFileURL
+    let app = cliBundle.bundleURL.standardizedFileURL
     guard app.pathExtension == "app" else {
         FileHandle.standardError.write(Data("browser-picker: --set-default must run from inside Browser Picker.app\n".utf8))
         return 1
@@ -202,7 +211,7 @@ func initConfig() -> Int32 {
         print("\(dest.path) already exists; left as it is")
         return 0
     }
-    guard let example = Bundle.main.url(forResource: "config.example", withExtension: "toml") else {
+    guard let example = cliBundle.url(forResource: "config.example", withExtension: "toml") else {
         FileHandle.standardError.write(Data("browser-picker: no config.example.toml in the app bundle\n".utf8))
         return 1
     }

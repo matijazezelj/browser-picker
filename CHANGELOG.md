@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-21
+
+### Fixed
+
+- On macOS, the Homebrew command now finds Browser Picker.app through
+  its symlink. `--init-config` can copy the bundled example, `--version`
+  reports the installed version, and `--set-default` locates the app.
+
 ## [0.4.2] - 2026-12-19
 
 ### Changed

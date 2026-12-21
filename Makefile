@@ -105,6 +105,18 @@ STAMP         := $(BUILD)/.app-built
 
 build: $(STAMP)
 
+# Homebrew exposes the CLI through a symlink outside the app.
+.PHONY: test-cli
+test: test-cli
+
+test-cli: build
+	@set -e; dir=$$(mktemp -d); trap 'rm -rf "$$dir"' EXIT; \
+	  ln -s "$(CURDIR)/$(APP)/Contents/MacOS/$(EXECUTABLE)" "$$dir/browser-picker"; \
+	  export XDG_CONFIG_HOME="$$dir/xdg"; \
+	  "$$dir/browser-picker" --init-config; \
+	  cmp $(EXAMPLE_CONFIG) "$$XDG_CONFIG_HOME/browser-picker/config.toml"; \
+	  "$$dir/browser-picker" --version | grep -Fx "browser-picker $$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' $(PLIST))"
+
 # The signing settings are part of what gets built, but they are not files,
 # so make cannot see them change. They are compared with the last build's when
 # the Makefile is read -- before make looks at any timestamps, which macOS's
